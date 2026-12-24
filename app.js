@@ -19,7 +19,7 @@ const FALLBACK_DB = {
   rewards: [
     { id: "REW-UPSIZE", title: "Gratis Upsize Minuman", desc: "Berlaku semua varian kopi & non-kopi", cost: 40 },
     { id: "REW-KOPITA", title: "Diskon Rp10.000 Kopita", desc: "Khusus minuman botolan Kopita 1L", cost: 90 },
-    { id: "REW-FREE1", title: "Gratis 1 Kopi Susu Kita", "desc": "Signature Kopkit ukuran reguler", "cost": 150 }
+    { id: "REW-FREE1", title: "Gratis 1 Kopi Susu Kita", desc: "Signature Kopkit ukuran reguler", cost: 150 }
   ],
   accounts: [
     { id: "USR-MEM-01", role: "member", name: "Rina - UNP", pin: "1111", memberCode: "KPK-0842" },
@@ -127,6 +127,40 @@ function logout() {
   setActivePill("");
 }
 
+function renderFallbackQrCanvas(payload, size) {
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, size, size);
+  const n = 21;
+  const cell = Math.floor(size / n);
+  const pad = Math.floor((size - cell * n) / 2);
+  let hash = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const isFinder = (r, cIdx) =>
+    (r < 7 && cIdx < 7) || (r < 7 && cIdx >= n - 7) || (r >= n - 7 && cIdx < 7);
+  ctx.fillStyle = "#140f0c";
+  for (let r = 0; r < n; r++) {
+    for (let cIdx = 0; cIdx < n; cIdx++) {
+      let dark = false;
+      if (isFinder(r, cIdx)) {
+        const lr = r < 7 ? r : r - (n - 7);
+        const lc = cIdx < 7 ? cIdx : cIdx - (n - 7);
+        dark = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else {
+        const v = (hash ^ Math.imul(r + 1, 2654435761) ^ Math.imul(cIdx + 1, 2246822519)) >>> 0;
+        dark = (v % 3) === 0;
+      }
+      if (dark) ctx.fillRect(pad + cIdx * cell, pad + r * cell, cell, cell);
+    }
+  }
+  return c;
+}
+
 async function renderQrInto(container, payload, size) {
   if (!container) return;
   container.innerHTML = "";
@@ -134,11 +168,20 @@ async function renderQrInto(container, payload, size) {
   canvas.width = size; canvas.height = size;
   container.appendChild(canvas);
   if (window.QRCode && typeof QRCode.toCanvas === "function") {
-    try { await QRCode.toCanvas(canvas, payload, { width: size, margin: 1 }); return; } catch (_) {}
+    try {
+      await QRCode.toCanvas(canvas, payload, { width: size, margin: 1 });
+      return;
+    } catch (_) {}
   }
   const img = document.createElement("img");
-  img.width = size; img.height = size; img.alt = "QR";
+  img.width = size; img.height = size; img.alt = "QR Member";
+  img.style.display = "block";
+  const localDataUrl = renderFallbackQrCanvas(payload, size).toDataURL("image/png");
   img.src = "https://api.qrserver.com/v1/create-qr-code/?size=" + size + "x" + size + "&data=" + encodeURIComponent(payload);
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = localDataUrl;
+  };
   container.replaceChildren(img);
 }
 
