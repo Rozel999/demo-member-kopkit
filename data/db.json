@@ -1,0 +1,52 @@
+{
+  "brand": "KOPKIT",
+  "subtitle": "Toko Kopi Kita - 5 Cabang Padang",
+  "branches": [
+    "Ulak Karang (Jl. Jhoni Anwar)",
+    "Veteran (Jl. Veteran)",
+    "Jati Baru (Jl. Abdul Muis)",
+    "Fabriek (Jl. Parupuk Tabing)",
+    "Sutomo (Jl. Dr. Sutomo)"
+  ],
+  "quickMenus": [
+    { "name": "Kopi Susu Kita", "price": 20000 },
+    { "name": "Kopita Botolan 1L", "price": 65000 },
+    { "name": "Paket Nasi Kopkit", "price": 28000 }
+  ],
+  "accounts": [
+    { "id": "USR-MEM-01", "role": "member", "name": "Rina - UNP", "pin": "1111", "memberCode": "KPK-0842" },
+    { "id": "USR-MEM-02", "role": "member", "name": "Bima - Padang", "pin": "1111", "memberCode": "KPK-0843" },
+    { "id": "USR-KSR-01", "role": "kasir", "name": "Kasir Ulak Karang", "pin": "2222", "branch": "Ulak Karang (Jl. Jhoni Anwar)" },
+    { "id": "USR-OWN-01", "role": "owner", "name": "Owner Kopkit Padang", "pin": "9999", "branch": "ALL" }
+  ],
+  "members": [
+    {
+      "code": "KPK-0842",
+      "name": "Rina - UNP",
+      "points": 185,
+      "stamps": 7,
+      "lastBranch": "Ulak Karang (Jl. Jhoni Anwar)",
+      "vouchers": [
+        { "id": "UP-7421", "title": "Gratis Upsize Minuman", "used": false }
+      ],
+      "history": [
+        { "branch": "Ulak Karang (Jl. Jhoni Anwar)", "item": "Kopi Susu Kita", "amount": 20000, "points": 20, "time": "Hari ini" }
+      ]
+    },
+    {
+      "code": "KPK-0843",
+      "name": "Bima - Padang",
+      "points": 90,
+      "stamps": 3,
+      "lastBranch": "Veteran (Jl. Veteran)",
+      "vouchers": [],
+      "history": [
+        { "branch": "Veteran (Jl. Veteran)", "item": "Kopita Botolan 1L", "amount": 65000, "points": 65, "time": "Kemarin" }
+      ]
+    }
+  ],
+  "promo": "Diskon 15% Kopi Susu Kita (14.00-17.00) di Ulak Karang & Veteran",
+  "auditLogs": [
+    { "cashier": "Kasir Ulak Karang", "memberCode": "KPK-0842", "amount": 20000, "points": 20, "branch": "Ulak Karang (Jl. Jhoni Anwar)", "item": "Kopi Susu Kita" }
+  ]
+}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOPKIT MEMBER - Toko Kopi Kita Padang</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">K</div>
+      <div>
+        <h1>KOPKIT MEMBER</h1>
+        <small id="subInfo">Toko Kopi Kita - 5 Cabang Padang</small>
+      </div>
+    </div>
+    <div class="pill-nav">
+      <button class="pill" id="navMember" onclick="goRole('member')">Member</button>
+      <button class="pill" id="navKasir" onclick="goRole('kasir')">Kasir</button>
+      <button class="pill" id="navOwner" onclick="goRole('owner')">Owner</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn-ghost" onclick="exportJSON()">Export db.json</button>
+      <button class="btn-ghost hidden" id="logoutBtn" onclick="logout()">Keluar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="loginView" class="card" style="max-width:440px;margin:40px auto">
+      <h2 style="margin:0 0 6px;font-size:18px">Masuk Akun Role</h2>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:13px">Pilih akun demo sesuai peran (Member: 1111 | Kasir: 2222 | Owner: 9999)</p>
+      <label>Akun</label>
+      <select id="accountSelect"></select>
+      <label>PIN</label>
+      <input id="pinInput" type="password" placeholder="Masukkan PIN" />
+      <button class="btn-amber" onclick="login()">Masuk</button>
+      <p id="loginErr" style="color:#fca5a5;font-size:12.5px;margin:8px 0 0"></p>
+    </section>
+
+    <section id="memberView" class="hidden">
+      <div id="memberPromo" class="card" style="border-color:var(--amber-border);color:var(--amber-2);margin-bottom:16px;padding:12px 16px;font-size:13px"></div>
+      <div class="member-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div style="color:var(--muted);font-size:12px">Akun Member</div>
+              <h2 id="mName" style="margin:2px 0 0;font-size:20px"></h2>
+            </div>
+            <span class="badge-amber" id="mCode"></span>
+          </div>
+          <div id="mPoints" style="font-size:36px;font-weight:900;color:var(--amber-2)"></div>
+          <div id="mStamps" style="color:var(--muted);font-size:13px;margin-top:4px"></div>
+          <div id="mVouchers" style="margin-top:14px"></div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">Riwayat Transaksi</div>
+          <div id="mHistory"></div>
+        </div>
+        <div class="qr-white">
+          <canvas id="mQrCanvas" width="210" height="210"></canvas>
+          <div style="font-weight:800;font-size:13px;margin-top:8px">Tunjukkan QR ke Kasir</div>
+          <div style="font-size:11.5px;color:#555;margin-top:2px">Dibuat otomatis dari data/db.json</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="kasirView" class="hidden">
+      <div class="kasir-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Scanner QR Member</h3>
+            <span class="badge-green" id="camBadge">Siap Scan</span>
+          </div>
+          <div class="viewfinder">
+            <video id="video" playsinline muted></video>
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="scan-beam"></div>
+            <div class="vf-hint">Arahkan kamera ke QR Member</div>
+          </div>
+          <button class="btn-amber" onclick="startCamera()">Nyalakan Kamera Real-Time</button>
+          <div class="btn-row">
+            <button class="btn-ghost" onclick="switchCamera()">Ganti Kamera</button>
+            <button class="btn-ghost" onclick="stopCamera()">Matikan</button>
+          </div>
+          <label>Upload Foto QR (Fallback)</label>
+          <input type="file" accept="image/*" onchange="scanFile(event)" />
+          <label>Atau ketik ID Member manual</label>
+          <div style="display:flex;gap:8px">
+            <input id="manualId" value="KPK-0842" />
+            <button class="btn-ghost" style="width:74px" onclick="checkManual()">Cek</button>
+          </div>
+          <div class="member-chip">
+            <span id="detectedName">Rina - UNP</span>
+            <strong id="detectedPts">185 pts</strong>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Input Transaksi Cepat</h3>
+              <span style="color:var(--muted);font-size:12px">Rp1.000 = 1 Poin & +1 Stamp</span>
+            </div>
+            <label>Cabang Transaksi</label>
+            <select id="kBranch"></select>
+            <label>Tambah Menu Favorit</label>
+            <div class="menu-grid" id="quickMenuGrid"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <label>Total Nominal Belanja (Rp)</label>
+                <input id="kAmount" type="number" value="20000" step="1000" oninput="updateEst()" />
+              </div>
+              <div>
+                <label>Catatan Item (Opsional)</label>
+                <input id="kItem" value="Kopi Susu Kita" />
+              </div>
+            </div>
+            <div class="reward-box">
+              <div>
+                <div style="font-size:11.5px;color:var(--muted)">Estimasi Reward Didapat</div>
+                <strong style="font-size:13.5px">+1 Stamp Kopi</strong>
+              </div>
+              <div class="reward-pts">
+                <div id="estPts">+20 pts</div>
+                <small style="font-size:10.5px;color:var(--green);font-weight:600;display:block">Langsung masuk akun</small>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top:14px">
+              <button class="btn-ghost" style="flex:0 0 90px" onclick="resetTx()">Reset</button>
+              <button class="btn-green" onclick="saveTx()">Simpan Transaksi & Kirim Poin</button>
+            </div>
+            <div id="txMsg" style="margin-top:8px;font-size:12.5px;color:#4ce6a6"></div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom:8px">Pakai / Validasi Voucher Member</h3>
+            <div id="kasirVoucherList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ownerView" class="hidden">
+      <div class="card" style="margin-bottom:16px">
+        <h3 class="card-title">Broadcast Promo Jam Sepi</h3>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <input id="oPromo" style="flex:1;min-width:220px" />
+          <button class="btn-amber" style="width:180px;margin:0" onclick="savePromo()">Kirim Promo</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <h3 class="card-title" style="margin-bottom:12px">Daftar Member & QR (Siap Cetak / Scan)</h3>
+        <div class="owner-qrs" id="oMemberList"></div>
+      </div>
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px">Audit Log Kasir</h3>
+        <div id="oAudit"></div>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
