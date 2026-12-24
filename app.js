@@ -1,5 +1,5 @@
-const STORAGE_KEY = "kopkit_json_db_v2";
-const CHANNEL = new BroadcastChannel("kopkit_json_sync_v2");
+const STORAGE_KEY = "kopkit_json_db_v3";
+const CHANNEL = new BroadcastChannel("kopkit_json_sync_v3");
 
 const FALLBACK_DB = {
   brand: "KOPKIT",
@@ -16,6 +16,11 @@ const FALLBACK_DB = {
     { name: "Kopita Botolan 1L", price: 65000 },
     { name: "Paket Nasi Kopkit", price: 28000 }
   ],
+  rewards: [
+    { id: "REW-UPSIZE", title: "Gratis Upsize Minuman", desc: "Berlaku semua varian kopi & non-kopi", cost: 40 },
+    { id: "REW-KOPITA", title: "Diskon Rp10.000 Kopita", desc: "Khusus minuman botolan Kopita 1L", cost: 90 },
+    { id: "REW-FREE1", title: "Gratis 1 Kopi Susu Kita", "desc": "Signature Kopkit ukuran reguler", "cost": 150 }
+  ],
   accounts: [
     { id: "USR-MEM-01", role: "member", name: "Rina - UNP", pin: "1111", memberCode: "KPK-0842" },
     { id: "USR-MEM-02", role: "member", name: "Bima - Padang", pin: "1111", memberCode: "KPK-0843" },
@@ -24,21 +29,14 @@ const FALLBACK_DB = {
   ],
   members: [
     {
-      code: "KPK-0842",
-      name: "Rina - UNP",
-      points: 185,
-      stamps: 7,
+      code: "KPK-0842", name: "Rina - UNP", area: "Padang Utara", points: 185, stamps: 7,
       lastBranch: "Ulak Karang (Jl. Jhoni Anwar)",
       vouchers: [{ id: "UP-7421", title: "Gratis Upsize Minuman", used: false }],
-      history: [{ branch: "Ulak Karang (Jl. Jhoni Anwar)", item: "Kopi Susu Kita", amount: 20000, points: 20, time: "Hari ini" }]
+      history: [{ branch: "Ulak Karang (Jl. Jhoni Anwar)", item: "Kopi Susu Kita", amount: 20000, points: 20, time: "Hari ini, 10:15" }]
     },
     {
-      code: "KPK-0843",
-      name: "Bima - Padang",
-      points: 90,
-      stamps: 3,
-      lastBranch: "Veteran (Jl. Veteran)",
-      vouchers: [],
+      code: "KPK-0843", name: "Bima - Padang", area: "Padang Barat", points: 90, stamps: 3,
+      lastBranch: "Veteran (Jl. Veteran)", vouchers: [],
       history: [{ branch: "Veteran (Jl. Veteran)", item: "Kopita Botolan 1L", amount: 65000, points: 65, time: "Kemarin" }]
     }
   ],
@@ -48,9 +46,17 @@ const FALLBACK_DB = {
   ]
 };
 
-let db = null, session = null, selectedCode = "KPK-0842";
+let db = null, session = null, selectedCode = "KPK-0842", activeMemberCode = "KPK-0842";
 let stream = null, raf = null, facingMode = "environment";
 const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+}
 
 async function init() {
   const sel = document.getElementById("accountSelect");
@@ -68,6 +74,7 @@ async function init() {
     db = JSON.parse(JSON.stringify(FALLBACK_DB));
     if (errEl) errEl.textContent = "Fallback aktif (" + e.message + ")";
   }
+  if (!db.rewards) db.rewards = FALLBACK_DB.rewards;
   sel.innerHTML = db.accounts.map(a =>
     `<option value="${a.id}">${a.role.toUpperCase()} - ${a.name}</option>`
   ).join("");
@@ -81,17 +88,12 @@ function persist(broadcast = true) {
 
 function setActivePill(role) {
   ["navMember", "navKasir", "navOwner"].forEach(id => document.getElementById(id).classList.remove("active"));
-  if (role === "member") document.getElementById("navMember").classList.add("active");
-  if (role === "kasir") document.getElementById("navKasir").classList.add("active");
-  if (role === "owner") document.getElementById("navOwner").classList.add("active");
+  if (role) document.getElementById("nav" + role[0].toUpperCase() + role.slice(1)).classList.add("active");
 }
 
 function goRole(role) {
-  if (!session) return;
-  if (session.role !== role) {
-    alert(`Kamu sedang login sebagai ${session.role.toUpperCase()}. Klik Keluar untuk ganti akun.`);
-    return;
-  }
+  if (!session) return toast("Silakan login dulu.");
+  if (session.role !== role) return toast(`Role aktif: ${session.role.toUpperCase()}.`);
   renderActiveRole();
 }
 
@@ -125,24 +127,76 @@ function logout() {
   setActivePill("");
 }
 
+async function renderQrInto(container, payload, size) {
+  if (!container) return;
+  container.innerHTML = "";
+  const canvas = document.createElement("canvas");
+  canvas.width = size; canvas.height = size;
+  container.appendChild(canvas);
+  if (window.QRCode && typeof QRCode.toCanvas === "function") {
+    try { await QRCode.toCanvas(canvas, payload, { width: size, margin: 1 }); return; } catch (_) {}
+  }
+  const img = document.createElement("img");
+  img.width = size; img.height = size; img.alt = "QR";
+  img.src = "https://api.qrserver.com/v1/create-qr-code/?size=" + size + "x" + size + "&data=" + encodeURIComponent(payload);
+  container.replaceChildren(img);
+}
+
 function renderMember(code) {
   const m = db.members.find(x => x.code === code) || db.members[0];
+  activeMemberCode = m.code;
   document.getElementById("memberView").classList.remove("hidden");
   document.getElementById("memberPromo").textContent = "Promo Aktif: " + db.promo;
   document.getElementById("mName").textContent = m.name;
-  document.getElementById("mCode").textContent = m.code;
+  document.getElementById("mMeta").textContent = `#${m.code} · ${m.area || "Padang"}`;
   document.getElementById("mPoints").textContent = `${m.points} pts`;
-  document.getElementById("mStamps").textContent = `${m.stamps % 10}/10 stamp - Cabang terakhir: ${m.lastBranch}`;
-  document.getElementById("mVouchers").innerHTML = m.vouchers.map(v =>
-    `<span class="badge-amber" style="margin-right:6px">${v.title} (${v.id})${v.used ? " - Terpakai" : ""}</span>`
+  const tier = m.points >= 300 ? "Teman Sejati" : m.points >= 120 ? "Teman Dekat" : "Teman Baru";
+  document.getElementById("mTier").textContent = tier;
+  document.getElementById("mNextTier").textContent = m.points < 300 ? `${300 - m.points} poin menuju Teman Sejati` : "Tier tertinggi";
+
+  const stCount = m.stamps % 10;
+  document.getElementById("mStampText").textContent = `${stCount}/10 Stamp menuju Gratis 1 Kopi Susu Kita`;
+  document.getElementById("mStampGrid").innerHTML = Array.from({ length: 10 }, (_, i) =>
+    `<div class="stamp-slot ${i < stCount ? "filled" : ""}">${i < 9 ? "☕" : "🎁"}</div>`
   ).join("");
+
+  document.getElementById("mRewards").innerHTML = db.rewards.map(r => {
+    const can = m.points >= r.cost;
+    return `<div class="reward-row">
+      <div><strong>${r.title}</strong><div style="font-size:11.5px;color:var(--muted)">${r.desc}</div><span style="color:var(--amber-2);font-size:12px;font-weight:700">${r.cost} pts</span></div>
+      <button class="btn-amber" style="width:auto;padding:8px 14px;opacity:${can ? 1 : .45}" ${can ? "" : "disabled"} onclick="redeemReward('${m.code}','${r.id}')">Tukar</button>
+    </div>`;
+  }).join("");
+
+  document.getElementById("mVouchers").innerHTML = m.vouchers.length ? m.vouchers.map(v =>
+    `<span class="badge-amber" style="margin:0 6px 6px 0;display:inline-block">${v.title} (${v.id})${v.used ? " · Terpakai" : ""}</span>`
+  ).join("") : `<small style="color:var(--muted)">Belum ada voucher aktif.</small>`;
+
   document.getElementById("mHistory").innerHTML = m.history.map(h =>
-    `<div class="log-row"><span>${h.item} - ${h.branch}</span><span style="color:var(--green)">+${h.points} pts</span></div>`
+    `<div class="log-row"><span>${h.item} · ${h.branch}<br><small style="color:var(--muted)">${h.time}</small></span><span style="color:var(--green);font-weight:700">+${h.points} pts</span></div>`
   ).join("");
-  if (window.QRCode) {
-    QRCode.toCanvas(document.getElementById("mQrCanvas"), JSON.stringify({ member: m.code, brand: "KOPKIT" }), { width: 206 });
-  }
+
+  renderQrInto(document.getElementById("mQrThumb"), JSON.stringify({ member: m.code, brand: "KOPKIT" }), 56);
 }
+
+function redeemReward(code, rewardId) {
+  const m = db.members.find(x => x.code === code);
+  const r = db.rewards.find(x => x.id === rewardId);
+  if (!m || !r || m.points < r.cost) return;
+  m.points -= r.cost;
+  m.vouchers.unshift({ id: "VC-" + Math.floor(1000 + Math.random() * 9000), title: r.title, used: false });
+  persist(true);
+  renderMember(code);
+  toast(`Voucher "${r.title}" aktif!`);
+}
+
+function openQrModal() {
+  const m = db.members.find(x => x.code === activeMemberCode) || db.members[0];
+  document.getElementById("modalMemberTitle").textContent = `${m.code} · ${m.name}`;
+  renderQrInto(document.getElementById("modalQrHolder"), JSON.stringify({ member: m.code, brand: "KOPKIT" }), 220);
+  document.getElementById("qrModal").classList.remove("hidden");
+}
+function closeQrModal() { document.getElementById("qrModal").classList.add("hidden"); }
 
 function renderKasir(defaultBranch) {
   document.getElementById("kasirView").classList.remove("hidden");
@@ -155,28 +209,22 @@ function renderKasir(defaultBranch) {
   showDetectedMember(selectedCode);
 }
 
-function pickMenu(name, price) {
-  document.getElementById("kAmount").value = price;
-  document.getElementById("kItem").value = name;
-  updateEst();
-}
-
+function pickMenu(name, price) { document.getElementById("kAmount").value = price; document.getElementById("kItem").value = name; updateEst(); }
 function updateEst() {
   const amt = Number(document.getElementById("kAmount").value || 0);
   document.getElementById("estPts").textContent = `+${Math.max(1, Math.round(amt / 1000))} pts`;
 }
 
 function showDetectedMember(raw) {
-  const code = raw.replace("#", "").trim();
+  const code = String(raw || "").replace("#", "").trim();
   const m = db.members.find(x => x.code === code) || db.members[0];
   selectedCode = m.code;
   document.getElementById("manualId").value = m.code;
   document.getElementById("detectedName").textContent = m.name;
   document.getElementById("detectedPts").textContent = `${m.points} pts`;
-  const vBox = document.getElementById("kasirVoucherList");
   const activeV = m.vouchers.filter(v => !v.used);
-  vBox.innerHTML = activeV.length ? activeV.map(v =>
-    `<div class="voucher-item"><div><strong>${v.title}</strong><div style="font-size:11px;color:var(--muted)">${v.id}</div></div><button class="btn-amber" style="width:auto;margin:0;padding:8px 14px" onclick="useVoucher('${m.code}','${v.id}')">Gunakan</button></div>`
+  document.getElementById("kasirVoucherList").innerHTML = activeV.length ? activeV.map(v =>
+    `<div class="reward-row"><div><strong>${v.title}</strong><div style="font-size:11px;color:var(--muted)">${v.id}</div></div><button class="btn-amber" style="width:auto;padding:8px 14px" onclick="useVoucher('${m.code}','${v.id}')">Gunakan</button></div>`
   ).join("") : `<div style="color:var(--muted);font-size:13px">Tidak ada voucher aktif.</div>`;
 }
 
@@ -186,18 +234,11 @@ function useVoucher(code, vid) {
   const m = db.members.find(x => x.code === code);
   const v = m?.vouchers.find(x => x.id === vid);
   if (!v) return;
-  v.used = true;
-  persist(true);
-  showDetectedMember(code);
-  document.getElementById("txMsg").textContent = `Voucher ${vid} berhasil dipakai.`;
+  v.used = true; persist(true); showDetectedMember(code);
+  toast(`Voucher ${vid} terpakai.`);
 }
 
-function resetTx() {
-  document.getElementById("kAmount").value = 20000;
-  document.getElementById("kItem").value = "Kopi Susu Kita";
-  updateEst();
-  document.getElementById("txMsg").textContent = "";
-}
+function resetTx() { document.getElementById("kAmount").value = 20000; document.getElementById("kItem").value = "Kopi Susu Kita"; updateEst(); document.getElementById("txMsg").textContent = ""; }
 
 function saveTx() {
   const m = db.members.find(x => x.code === selectedCode);
@@ -209,9 +250,9 @@ function saveTx() {
   m.points += pts; m.stamps += 1; m.lastBranch = branch;
   m.history.unshift({ branch, item, amount, points: pts, time: "Baru saja" });
   db.auditLogs.unshift({ cashier: session.name, memberCode: m.code, amount, points: pts, branch, item });
-  persist(true);
-  showDetectedMember(m.code);
-  document.getElementById("txMsg").textContent = `Berhasil: +${pts} pts masuk ke ${m.name}.`;
+  persist(true); showDetectedMember(m.code);
+  document.getElementById("txMsg").textContent = `Tersimpan: +${pts} pts untuk ${m.name}.`;
+  toast(`+${pts} pts dikirim ke ${m.code}`);
 }
 
 async function startCamera() {
@@ -219,8 +260,7 @@ async function startCamera() {
   const video = document.getElementById("video");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facingMode } } });
-    video.srcObject = stream;
-    await video.play();
+    video.srcObject = stream; await video.play();
     document.getElementById("camBadge").textContent = "Live";
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -228,57 +268,38 @@ async function startCamera() {
       if (!stream) return;
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
         let raw = "";
-        if (detector) {
-          const res = await detector.detect(video);
-          raw = res[0]?.rawValue || "";
-        } else if (window.jsQR) {
+        if (detector) { const res = await detector.detect(video); raw = res[0]?.rawValue || ""; }
+        else if (window.jsQR) {
           canvas.width = video.videoWidth; canvas.height = video.videoHeight;
           ctx.drawImage(video, 0, 0);
           raw = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data || "";
         }
         if (raw) {
-          let code = raw;
-          try { code = JSON.parse(raw).member || raw; } catch (_) {}
-          showDetectedMember(code);
-          document.getElementById("txMsg").textContent = `QR Terdeteksi: ${code}`;
-          stopCamera();
-          return;
+          let code = raw; try { code = JSON.parse(raw).member || raw; } catch (_) {}
+          showDetectedMember(code); stopCamera();
+          toast(`QR Terdeteksi: ${code}`); return;
         }
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-  } catch (e) {
-    document.getElementById("txMsg").textContent = "Kamera gagal: " + e.message;
-  }
+  } catch (e) { document.getElementById("txMsg").textContent = "Kamera gagal: " + e.message; }
 }
-
 function switchCamera() { facingMode = facingMode === "environment" ? "user" : "environment"; startCamera(); }
-function stopCamera() {
-  if (raf) cancelAnimationFrame(raf);
-  stream?.getTracks().forEach(t => t.stop());
-  stream = null;
-  const b = document.getElementById("camBadge");
-  if (b) b.textContent = "Siap Scan";
-}
+function stopCamera() { if (raf) cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null; const b = document.getElementById("camBadge"); if (b) b.textContent = "Siap Scan"; }
 
 function scanFile(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
+  const file = e.target.files?.[0]; if (!file) return;
   const r = new FileReader();
   r.onload = () => {
     const img = new Image();
     img.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = img.width; c.height = img.height;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
       const hit = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-      if (!hit) return;
-      let code = hit.data;
-      try { code = JSON.parse(hit.data).member || hit.data; } catch (_) {}
-      showDetectedMember(code);
-      document.getElementById("txMsg").textContent = `QR dari foto: ${code}`;
+      if (!hit) return toast("QR tidak terbaca di foto.");
+      let code = hit.data; try { code = JSON.parse(hit.data).member || hit.data; } catch (_) {}
+      showDetectedMember(code); toast(`QR dari foto: ${code}`);
     };
     img.src = r.result;
   };
@@ -288,38 +309,33 @@ function scanFile(e) {
 function renderOwner() {
   document.getElementById("ownerView").classList.remove("hidden");
   document.getElementById("oPromo").value = db.promo;
-  const list = document.getElementById("oMemberList");
-  list.innerHTML = "";
+  const list = document.getElementById("oMemberList"); list.innerHTML = "";
   db.members.forEach(m => {
-    const box = document.createElement("div");
-    box.className = "qr-white";
-    const canvas = document.createElement("canvas");
-    box.appendChild(canvas);
-    box.innerHTML += `<div style="font-weight:800;margin-top:8px">${m.code}</div><div style="font-size:12px">${m.name} - ${m.points} pts</div>`;
-    if (window.QRCode) {
-      QRCode.toCanvas(box.querySelector("canvas"), JSON.stringify({ member: m.code, brand: "KOPKIT" }), { width: 140 });
-    }
+    const box = document.createElement("div"); box.className = "qr-white";
+    const holder = document.createElement("div"); holder.className = "qr-holder";
+    box.appendChild(holder);
+    box.innerHTML += `<div style="font-weight:800;margin-top:8px">${m.code}</div><div style="font-size:12px">${m.name} · ${m.points} pts</div>`;
     list.appendChild(box);
+    renderQrInto(box.querySelector(".qr-holder"), JSON.stringify({ member: m.code, brand: "KOPKIT" }), 140);
   });
   document.getElementById("oAudit").innerHTML = db.auditLogs.map(a =>
-    `<div class="log-row"><span>${a.cashier} -> ${a.memberCode} (${a.branch})</span><span style="color:var(--green)">Rp${a.amount.toLocaleString("id-ID")} (+${a.points} pts)</span></div>`
+    `<div class="log-row"><span>${a.cashier} -> ${a.memberCode} (${a.branch})</span><span style="color:var(--green);font-weight:700">Rp${a.amount.toLocaleString("id-ID")} (+${a.points} pts)</span></div>`
   ).join("");
 }
 
-function savePromo() { db.promo = document.getElementById("oPromo").value.trim(); persist(true); alert("Promo diperbarui."); }
-
+function savePromo() { db.promo = document.getElementById("oPromo").value.trim(); persist(true); toast("Promo diperbarui!"); }
 function exportJSON() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }));
-  a.download = "db.json";
-  a.click();
+  a.download = "db.json"; a.click();
+}
+function resetDemoState() {
+  localStorage.removeItem(STORAGE_KEY);
+  db = JSON.parse(JSON.stringify(FALLBACK_DB));
+  persist(true);
+  toast("State demo direset.");
+  if (session) renderActiveRole();
 }
 
-CHANNEL.onmessage = (ev) => {
-  if (ev.data?.type === "sync" && session) {
-    db = ev.data.db;
-    renderActiveRole();
-  }
-};
-
+CHANNEL.onmessage = (ev) => { if (ev.data?.type === "sync" && session) { db = ev.data.db; renderActiveRole(); } };
 init();

@@ -13,6 +13,11 @@
     { "name": "Kopita Botolan 1L", "price": 65000 },
     { "name": "Paket Nasi Kopkit", "price": 28000 }
   ],
+  "rewards": [
+    { "id": "REW-UPSIZE", "title": "Gratis Upsize Minuman", "desc": "Berlaku semua varian kopi & non-kopi", "cost": 40 },
+    { "id": "REW-KOPITA", "title": "Diskon Rp10.000 Kopita", "desc": "Khusus minuman botolan Kopita 1L", "cost": 90 },
+    { "id": "REW-FREE1", "title": "Gratis 1 Kopi Susu Kita", "desc": "Signature Kopkit ukuran reguler", "cost": 150 }
+  ],
   "accounts": [
     { "id": "USR-MEM-01", "role": "member", "name": "Rina - UNP", "pin": "1111", "memberCode": "KPK-0842" },
     { "id": "USR-MEM-02", "role": "member", "name": "Bima - Padang", "pin": "1111", "memberCode": "KPK-0843" },
@@ -23,6 +28,7 @@
     {
       "code": "KPK-0842",
       "name": "Rina - UNP",
+      "area": "Padang Utara",
       "points": 185,
       "stamps": 7,
       "lastBranch": "Ulak Karang (Jl. Jhoni Anwar)",
@@ -30,12 +36,13 @@
         { "id": "UP-7421", "title": "Gratis Upsize Minuman", "used": false }
       ],
       "history": [
-        { "branch": "Ulak Karang (Jl. Jhoni Anwar)", "item": "Kopi Susu Kita", "amount": 20000, "points": 20, "time": "Hari ini" }
+        { "branch": "Ulak Karang (Jl. Jhoni Anwar)", "item": "Kopi Susu Kita", "amount": 20000, "points": 20, "time": "Hari ini, 10:15" }
       ]
     },
     {
       "code": "KPK-0843",
       "name": "Bima - Padang",
+      "area": "Padang Barat",
       "points": 90,
       "stamps": 3,
       "lastBranch": "Veteran (Jl. Veteran)",

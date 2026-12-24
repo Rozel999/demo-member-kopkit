@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KOPKIT MEMBER - Toko Kopi Kita Padang</title>
+  <title>KOPKIT MEMBER DEMO - Toko Kopi Kita Padang</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
@@ -17,6 +17,7 @@
         <small id="subInfo">Toko Kopi Kita - 5 Cabang Padang</small>
       </div>
     </div>
+    <div class="live-pill"><span class="dot-pulse"></span>Live Shared State</div>
     <div class="pill-nav">
       <button class="pill" id="navMember" onclick="goRole('member')">Member</button>
       <button class="pill" id="navKasir" onclick="goRole('kasir')">Kasir</button>
@@ -24,49 +25,90 @@
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <button class="btn-ghost" onclick="exportJSON()">Export db.json</button>
+      <button class="btn-ghost" onclick="resetDemoState()">Reset Demo</button>
       <button class="btn-ghost hidden" id="logoutBtn" onclick="logout()">Keluar</button>
     </div>
   </header>
 
   <main class="container">
-    <section id="loginView" class="card" style="max-width:440px;margin:40px auto">
-      <h2 style="margin:0 0 6px;font-size:18px">Masuk Akun Role</h2>
-      <p style="margin:0 0 14px;color:var(--muted);font-size:13px">Pilih akun demo sesuai peran (Member: 1111 | Kasir: 2222 | Owner: 9999)</p>
-      <label>Akun</label>
+    <!-- LOGIN -->
+    <section id="loginView" class="card anim-in" style="max-width:440px;margin:42px auto">
+      <h2 style="margin:0 0 6px;font-size:19px">Masuk Akun Role</h2>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:13px">Member: 1111 | Kasir: 2222 | Owner: 9999</p>
+      <label>Pilih Akun</label>
       <select id="accountSelect"></select>
       <label>PIN</label>
-      <input id="pinInput" type="password" placeholder="Masukkan PIN" />
-      <button class="btn-amber" onclick="login()">Masuk</button>
-      <p id="loginErr" style="color:#fca5a5;font-size:12.5px;margin:8px 0 0"></p>
+      <input id="pinInput" type="password" placeholder="Masukkan PIN" onkeydown="if(event.key==='Enter')login()" />
+      <button class="btn-amber" style="margin-top:14px" onclick="login()">Masuk</button>
+      <p id="loginErr" style="color:#fca5a5;font-size:12.5px;margin:10px 0 0"></p>
     </section>
 
-    <section id="memberView" class="hidden">
+    <!-- MEMBER -->
+    <section id="memberView" class="hidden anim-in">
       <div id="memberPromo" class="card" style="border-color:var(--amber-border);color:var(--amber-2);margin-bottom:16px;padding:12px 16px;font-size:13px"></div>
       <div class="member-grid">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="profile-hero">
+            <div class="card-head" style="margin-bottom:8px">
+              <span class="badge-amber" id="mTier">Teman Dekat</span>
+              <span style="color:var(--muted);font-size:12px">TOTAL POIN</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+              <div>
+                <h2 id="mName" style="margin:0;font-size:22px"></h2>
+                <div id="mMeta" style="color:var(--muted);font-size:12.5px;margin-top:3px"></div>
+              </div>
+              <div style="text-align:right">
+                <div id="mPoints" style="font-size:34px;font-weight:900;color:var(--amber-2);line-height:1"></div>
+                <small id="mNextTier" style="color:var(--muted);font-size:11.5px"></small>
+              </div>
+            </div>
+            <div class="qr-strip" onclick="openQrModal()">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="qr-thumb-box" id="mQrThumb"></div>
+                <div>
+                  <strong style="font-size:13px;display:block">KODE QR MEMBER</strong>
+                  <span style="font-size:11.5px;color:#555">Klik untuk layar penuh saat scan kasir</span>
+                </div>
+              </div>
+              <span style="font-size:18px;font-weight:800">[ ]</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Kartu Stamp Kopi</h3>
+              <span id="mStampText" style="color:var(--muted);font-size:12.5px"></span>
+            </div>
+            <div class="stamp-grid" id="mStampGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Riwayat Poin & Transaksi</h3>
+              <span class="badge-green">Real-time</span>
+            </div>
+            <div id="mHistory"></div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <div>
-              <div style="color:var(--muted);font-size:12px">Akun Member</div>
-              <h2 id="mName" style="margin:2px 0 0;font-size:20px"></h2>
+              <h3 class="card-title">Tukar Poin Reward</h3>
+              <small style="color:var(--muted)">Langsung aktif & bisa dipakai di semua cabang</small>
             </div>
-            <span class="badge-amber" id="mCode"></span>
           </div>
-          <div id="mPoints" style="font-size:36px;font-weight:900;color:var(--amber-2)"></div>
-          <div id="mStamps" style="color:var(--muted);font-size:13px;margin-top:4px"></div>
-          <div id="mVouchers" style="margin-top:14px"></div>
+          <div id="mRewards"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
-          <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">Riwayat Transaksi</div>
-          <div id="mHistory"></div>
-        </div>
-        <div class="qr-white">
-          <canvas id="mQrCanvas" width="210" height="210"></canvas>
-          <div style="font-weight:800;font-size:13px;margin-top:8px">Tunjukkan QR ke Kasir</div>
-          <div style="font-size:11.5px;color:#555;margin-top:2px">Dibuat otomatis dari data/db.json</div>
+          <div class="card-title" style="margin-bottom:8px">Voucher Saya</div>
+          <div id="mVouchers"></div>
         </div>
       </div>
     </section>
 
-    <section id="kasirView" class="hidden">
+    <!-- KASIR -->
+    <section id="kasirView" class="hidden anim-in">
       <div class="kasir-grid">
         <div class="card">
           <div class="card-head">
@@ -80,7 +122,7 @@
             <div class="scan-beam"></div>
             <div class="vf-hint">Arahkan kamera ke QR Member</div>
           </div>
-          <button class="btn-amber" onclick="startCamera()">Nyalakan Kamera Real-Time</button>
+          <button class="btn-amber" style="margin-top:12px" onclick="startCamera()">Nyalakan Kamera Real-Time</button>
           <div class="btn-row">
             <button class="btn-ghost" onclick="switchCamera()">Ganti Kamera</button>
             <button class="btn-ghost" onclick="stopCamera()">Matikan</button>
@@ -90,7 +132,7 @@
           <label>Atau ketik ID Member manual</label>
           <div style="display:flex;gap:8px">
             <input id="manualId" value="KPK-0842" />
-            <button class="btn-ghost" style="width:74px" onclick="checkManual()">Cek</button>
+            <button class="btn-ghost" style="width:78px" onclick="checkManual()">Cek</button>
           </div>
           <div class="member-chip">
             <span id="detectedName">Rina - UNP</span>
@@ -123,13 +165,13 @@
                 <div style="font-size:11.5px;color:var(--muted)">Estimasi Reward Didapat</div>
                 <strong style="font-size:13.5px">+1 Stamp Kopi</strong>
               </div>
-              <div class="reward-pts">
-                <div id="estPts">+20 pts</div>
-                <small style="font-size:10.5px;color:var(--green);font-weight:600;display:block">Langsung masuk akun</small>
+              <div style="text-align:right">
+                <div id="estPts" style="font-size:22px;font-weight:900;color:var(--amber-2)">+20 pts</div>
+                <small style="font-size:10.5px;color:var(--green);font-weight:700">Langsung masuk akun</small>
               </div>
             </div>
             <div class="btn-row" style="margin-top:14px">
-              <button class="btn-ghost" style="flex:0 0 90px" onclick="resetTx()">Reset</button>
+              <button class="btn-ghost" style="flex:0 0 92px" onclick="resetTx()">Reset</button>
               <button class="btn-green" onclick="saveTx()">Simpan Transaksi & Kirim Poin</button>
             </div>
             <div id="txMsg" style="margin-top:8px;font-size:12.5px;color:#4ce6a6"></div>
@@ -143,16 +185,17 @@
       </div>
     </section>
 
-    <section id="ownerView" class="hidden">
+    <!-- OWNER -->
+    <section id="ownerView" class="hidden anim-in">
       <div class="card" style="margin-bottom:16px">
         <h3 class="card-title">Broadcast Promo Jam Sepi</h3>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <input id="oPromo" style="flex:1;min-width:220px" />
-          <button class="btn-amber" style="width:180px;margin:0" onclick="savePromo()">Kirim Promo</button>
+          <button class="btn-amber" style="width:180px" onclick="savePromo()">Kirim Promo</button>
         </div>
       </div>
       <div class="card" style="margin-bottom:16px">
-        <h3 class="card-title" style="margin-bottom:12px">Daftar Member & QR (Siap Cetak / Scan)</h3>
+        <h3 class="card-title" style="margin-bottom:12px">Daftar Member & QR</h3>
         <div class="owner-qrs" id="oMemberList"></div>
       </div>
       <div class="card">
@@ -161,6 +204,17 @@
       </div>
     </section>
   </main>
+
+  <!-- MODAL QR FULLSCREEN -->
+  <div id="qrModal" class="modal hidden" onclick="closeQrModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div style="font-weight:800;font-size:15px" id="modalMemberTitle">KPK-0842</div>
+      <div id="modalQrHolder" style="display:grid;place-items:center;margin:14px 0;min-height:220px"></div>
+      <button class="btn-amber" onclick="closeQrModal()">Tutup</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
   <script src="app.js"></script>
 </body>
 </html>
