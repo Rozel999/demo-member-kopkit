@@ -1,5 +1,5 @@
-const STORAGE_KEY = "kopkit_json_db_v3";
-const CHANNEL = new BroadcastChannel("kopkit_json_sync_v3");
+const STORAGE_KEY = "kopkit_json_db_v4";
+const CHANNEL = new BroadcastChannel("kopkit_json_sync_v4");
 
 const FALLBACK_DB = {
   brand: "KOPKIT",
@@ -52,6 +52,7 @@ const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: 
 
 function toast(msg) {
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toast._t);
@@ -74,10 +75,12 @@ async function init() {
     db = JSON.parse(JSON.stringify(FALLBACK_DB));
     if (errEl) errEl.textContent = "Fallback aktif (" + e.message + ")";
   }
-  if (!db.rewards) db.rewards = FALLBACK_DB.rewards;
-  sel.innerHTML = db.accounts.map(a =>
-    `<option value="${a.id}">${a.role.toUpperCase()} - ${a.name}</option>`
-  ).join("");
+  if (!db.rewards || !db.rewards.length) db.rewards = FALLBACK_DB.rewards;
+  if (sel) {
+    sel.innerHTML = db.accounts.map(a =>
+      `<option value="${a.id}">${a.role.toUpperCase()} - ${a.name}</option>`
+    ).join("");
+  }
   updateEst();
 }
 
@@ -87,8 +90,14 @@ function persist(broadcast = true) {
 }
 
 function setActivePill(role) {
-  ["navMember", "navKasir", "navOwner"].forEach(id => document.getElementById(id).classList.remove("active"));
-  if (role) document.getElementById("nav" + role[0].toUpperCase() + role.slice(1)).classList.add("active");
+  ["navMember", "navKasir", "navOwner"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active");
+  });
+  if (role) {
+    const active = document.getElementById("nav" + role[0].toUpperCase() + role.slice(1));
+    if (active) active.classList.add("active");
+  }
 }
 
 function goRole(role) {
@@ -127,38 +136,38 @@ function logout() {
   setActivePill("");
 }
 
-function renderFallbackQrCanvas(payload, size) {
+function makeQrDataUrl(payload, size) {
   const c = document.createElement("canvas");
   c.width = size; c.height = size;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, size, size);
   const n = 21;
-  const cell = Math.floor(size / n);
+  const cell = Math.max(2, Math.floor((size - 16) / n));
   const pad = Math.floor((size - cell * n) / 2);
   let hash = 2166136261;
   for (let i = 0; i < payload.length; i++) {
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  const isFinder = (r, cIdx) =>
-    (r < 7 && cIdx < 7) || (r < 7 && cIdx >= n - 7) || (r >= n - 7 && cIdx < 7);
+  const isFinder = (r, col) =>
+    (r < 7 && col < 7) || (r < 7 && col >= n - 7) || (r >= n - 7 && col < 7);
   ctx.fillStyle = "#140f0c";
   for (let r = 0; r < n; r++) {
-    for (let cIdx = 0; cIdx < n; cIdx++) {
+    for (let col = 0; col < n; col++) {
       let dark = false;
-      if (isFinder(r, cIdx)) {
+      if (isFinder(r, col)) {
         const lr = r < 7 ? r : r - (n - 7);
-        const lc = cIdx < 7 ? cIdx : cIdx - (n - 7);
+        const lc = col < 7 ? col : col - (n - 7);
         dark = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
       } else {
-        const v = (hash ^ Math.imul(r + 1, 2654435761) ^ Math.imul(cIdx + 1, 2246822519)) >>> 0;
+        const v = (hash ^ Math.imul(r + 1, 2654435761) ^ Math.imul(col + 1, 2246822519)) >>> 0;
         dark = (v % 3) === 0;
       }
-      if (dark) ctx.fillRect(pad + cIdx * cell, pad + r * cell, cell, cell);
+      if (dark) ctx.fillRect(pad + col * cell, pad + r * cell, cell, cell);
     }
   }
-  return c;
+  return c.toDataURL("image/png");
 }
 
 async function renderQrInto(container, payload, size) {
@@ -166,23 +175,21 @@ async function renderQrInto(container, payload, size) {
   container.innerHTML = "";
   const canvas = document.createElement("canvas");
   canvas.width = size; canvas.height = size;
-  container.appendChild(canvas);
   if (window.QRCode && typeof QRCode.toCanvas === "function") {
     try {
+      container.appendChild(canvas);
       await QRCode.toCanvas(canvas, payload, { width: size, margin: 1 });
       return;
     } catch (_) {}
   }
   const img = document.createElement("img");
-  img.width = size; img.height = size; img.alt = "QR Member";
-  img.style.display = "block";
-  const localDataUrl = renderFallbackQrCanvas(payload, size).toDataURL("image/png");
+  img.width = size; img.height = size; img.alt = payload;
+  img.style.cssText = "display:block;border-radius:8px;background:#fff";
+  const localUrl = makeQrDataUrl(payload, size);
   img.src = "https://api.qrserver.com/v1/create-qr-code/?size=" + size + "x" + size + "&data=" + encodeURIComponent(payload);
-  img.onerror = () => {
-    img.onerror = null;
-    img.src = localDataUrl;
-  };
-  container.replaceChildren(img);
+  img.onerror = () => { img.onerror = null; img.src = localUrl; };
+  container.innerHTML = "";
+  container.appendChild(img);
 }
 
 function renderMember(code) {
@@ -254,8 +261,9 @@ function renderKasir(defaultBranch) {
 
 function pickMenu(name, price) { document.getElementById("kAmount").value = price; document.getElementById("kItem").value = name; updateEst(); }
 function updateEst() {
-  const amt = Number(document.getElementById("kAmount").value || 0);
-  document.getElementById("estPts").textContent = `+${Math.max(1, Math.round(amt / 1000))} pts`;
+  const amt = Number(document.getElementById("kAmount")?.value || 20000);
+  const el = document.getElementById("estPts");
+  if (el) el.textContent = `+${Math.max(1, Math.round(amt / 1000))} pts`;
 }
 
 function showDetectedMember(raw) {
